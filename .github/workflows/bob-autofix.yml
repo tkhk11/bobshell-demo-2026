@@ -35,7 +35,7 @@ jobs:
 
       - name: Install BobShell
         if: steps.tests.outcome == 'failure'
-        run: curl -fsSL https://bob.ibm.com/download/bobshell.sh | bash
+        run: curl -fsSL https://bob.ibm.com/download/bobshell.sh | bash -s -- --package-manager npm
 
       - name: Fix failing tests with BobShell
         if: steps.tests.outcome == 'failure'
