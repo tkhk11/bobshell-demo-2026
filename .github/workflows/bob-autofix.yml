@@ -44,13 +44,19 @@ jobs:
         run: |
           cat test-output.txt | bob run \
             --mode agent \
-            --format json \
+            --format stream-json \
             --max-cost 0.50 \
             --max-turns 15 \
             --trust --accept-license \
             "このテスト失敗ログを読み、src/ 配下の実装を修正してテストを通してください。テストコード自体は変更しないでください。" \
-            > bob-result.json
-          cat bob-result.json
+            | tee bob-result.ndjson
+
+      - name: Upload audit log
+        if: steps.tests.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bob-audit-log-${{ github.run_id }}
+          path: bob-result.ndjson
 
       - name: Verify fix
         if: steps.tests.outcome == 'failure'
