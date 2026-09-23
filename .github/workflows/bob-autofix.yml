@@ -1,0 +1,69 @@
+# デモ2-A: テスト失敗 → BobShellが自動修正 → PR作成
+#
+# 【要確認】CI上のBobShell認証方式(APIキーの環境変数名、--team-id の要否)は
+# 組織のBob管理者設定に合わせて調整してください。
+name: bob-autofix
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  test-and-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install deps
+        run: pip install pytest
+
+      - name: Run tests
+        id: tests
+        continue-on-error: true
+        run: |
+          python -m pytest tests/ -q 2>&1 | tee test-output.txt
+          exit ${PIPESTATUS[0]}
+
+      - name: Install BobShell
+        if: steps.tests.outcome == 'failure'
+        run: curl -fsSL https://bob.ibm.com/download/bobshell.sh | bash
+
+      - name: Fix failing tests with BobShell
+        if: steps.tests.outcome == 'failure'
+        env:
+          BOBSHELL_API_KEY: ${{ secrets.BOBSHELL_API_KEY }}  # Inferenceキー推奨（--team-id 不要）
+        run: |
+          cat test-output.txt | bob run \
+            --mode agent \
+            --format json \
+            --max-cost 0.50 \
+            --max-turns 15 \
+            --trust --accept-license \
+            "このテスト失敗ログを読み、src/ 配下の実装を修正してテストを通してください。テストコード自体は変更しないでください。" \
+            > bob-result.json
+          cat bob-result.json
+
+      - name: Verify fix
+        if: steps.tests.outcome == 'failure'
+        run: python -m pytest tests/ -q
+
+      - name: Create fix PR
+        if: steps.tests.outcome == 'failure'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: bob/autofix-${{ github.run_id }}
+          title: '[Bob] テスト失敗の自動修正'
+          commit-message: 'fix: BobShellによるテスト失敗の自動修正'
+          body: |
+            BobShell が CI のテスト失敗を検出し、自動修正しました。
+            - トリガー: `${{ github.sha }}` のテスト失敗
+            - 実行ログ(監査証跡): Actions run #${{ github.run_id }} を参照

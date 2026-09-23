@@ -1,0 +1,50 @@
+# デモ2-B: チケット(Issue)起票 → BobShellが修正PRを自動生成
+#
+# 【要確認】CI上の認証方式は組織のBob管理者設定に合わせて調整してください。
+name: bob-issue-to-pr
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  generate-fix:
+    # "bob-fix" ラベルが付いたIssueのみ対象(暴発防止)
+    if: contains(github.event.issue.labels.*.name, 'bob-fix')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install BobShell
+        run: curl -fsSL https://bob.ibm.com/download/bobshell.sh | bash
+
+      - name: Generate fix from issue
+        env:
+          BOBSHELL_API_KEY: ${{ secrets.BOBSHELL_API_KEY }}  # Inferenceキー推奨（--team-id 不要）
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          printf '以下のIssueに対応する修正を実装してください。\n\nタイトル: %s\n\n本文:\n%s\n' \
+            "$ISSUE_TITLE" "$ISSUE_BODY" | bob run \
+            --mode agent \
+            --format json \
+            --max-cost 1.00 \
+            --max-turns 20 \
+            --trust --accept-license \
+            > bob-result.json
+
+      - name: Create PR linked to issue
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: bob/issue-${{ github.event.issue.number }}
+          title: '[Bob] fix: #${{ github.event.issue.number }} ${{ github.event.issue.title }}'
+          commit-message: 'fix: resolve #${{ github.event.issue.number }} (BobShell)'
+          body: |
+            Closes #${{ github.event.issue.number }}
+            BobShell がIssue本文を読み取り、修正を自動実装しました。
+            実行ログ(監査証跡): Actions run #${{ github.run_id }}

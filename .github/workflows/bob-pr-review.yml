@@ -1,0 +1,47 @@
+# デモ2-C: PR作成 → BobShellが自動コードレビューをコメント投稿
+#
+# 【要確認】CI上の認証方式は組織のBob管理者設定に合わせて調整してください。
+name: bob-pr-review
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install BobShell
+        run: curl -fsSL https://bob.ibm.com/download/bobshell.sh | bash
+
+      - name: Collect diff
+        run: git diff origin/${{ github.base_ref }}...HEAD > pr.diff
+
+      - name: Review with BobShell (read-only)
+        env:
+          BOBSHELL_API_KEY: ${{ secrets.BOBSHELL_API_KEY }}  # Inferenceキー推奨（--team-id 不要）
+        run: |
+          cat pr.diff | bob run \
+            --mode ask \
+            --format json \
+            --max-cost 0.30 \
+            --max-turns 8 \
+            --disable-tool-groups execute \
+            --trust --accept-license \
+            "この差分をコードレビューしてください。バグ・セキュリティ・可読性の観点で、指摘は重要度順に日本語で。問題がなければその旨を簡潔に。" \
+            > review.json
+          python3 -c "import json;print(json.load(open('review.json'))['last_message'])" > review.md
+
+      - name: Post review comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: bob-review
+          path: review.md
