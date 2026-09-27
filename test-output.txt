@@ -1,0 +1,47 @@
+.FF                                                                      [100%]
+=================================== FAILURES ===================================
+_______________________ test_divide_by_zero_returns_none _______________________
+
+    def test_divide_by_zero_returns_none():
+        # 仕様: ゼロ除算は None を返す(現実装は ZeroDivisionError → 失敗)
+>       assert divide(10, 0) is None
+               ^^^^^^^^^^^^^
+
+tests/test_calculator.py:10: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+a = 10, b = 0
+
+    def divide(a, b):
+        """2つの数値を除算する。
+    
+        Args:
+            a: 割られる数値。
+            b: 割る数値。
+    
+        Returns:
+            a を b で割った商。
+    
+        Note:
+            意図的なバグ: b == 0 のガードがない(テストが落ちる)。
+        """
+        # 意図的なバグ: b == 0 のガードがない(テストが落ちる)
+>       return a / b
+               ^^^^^
+E       ZeroDivisionError: division by zero
+
+src/calculator.py:31: ZeroDivisionError
+_______________________________ test_percentage ________________________________
+
+    def test_percentage():
+        # 仕様: percentage(25, 200) == 12.5(現実装は 0.125 → 失敗)
+>       assert percentage(25, 200) == 12.5
+E       assert 0.125 == 12.5
+E        +  where 0.125 = percentage(25, 200)
+
+tests/test_calculator.py:15: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_calculator.py::test_divide_by_zero_returns_none - ZeroDivisionError: division by zero
+FAILED tests/test_calculator.py::test_percentage - assert 0.125 == 12.5
+ +  where 0.125 = percentage(25, 200)
+2 failed, 1 passed in 0.02s
