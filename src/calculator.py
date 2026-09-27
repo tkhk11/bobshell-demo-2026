@@ -22,12 +22,10 @@ def divide(a, b):
         b: 割る数値。
 
     Returns:
-        a を b で割った商。
-
-    Note:
-        意図的なバグ: b == 0 のガードがない(テストが落ちる)。
+        a を b で割った商。ゼロ除算の場合は None。
     """
-    # 意図的なバグ: b == 0 のガードがない(テストが落ちる)
+    if b == 0:
+        return None
     return a / b
 
 
@@ -40,9 +38,5 @@ def percentage(part, whole):
 
     Returns:
         part が whole に占める割合(パーセント)。
-
-    Note:
-        意図的なバグ: 100倍を忘れている(テストが落ちる)。
     """
-    # 意図的なバグ: 100倍を忘れている(テストが落ちる)
-    return part / whole
+    return (part / whole) * 100
